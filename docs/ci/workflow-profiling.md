@@ -153,7 +153,7 @@ Checkout saves ~20 runner-min per PR by step time. Whole-shard totals fell ~25 m
 | `persist-test-file-times` | 7 | 269s | checkout, `npm` install (~24s each) |
 | `check-coverage` | 4 | 222s | checkout, `npm` install (~30s each) |
 
-**Decision:** keep `ReduceTypeErrors` for now.
+**Decision:** one job. `CheckAllFilesForTypeErrorCount` now also prints the totals and fails if `tsc` crashes; `ReduceTypeErrors` is removed. Both now compare with the PR's base branch only.
 
 **TypeScript:** both jobs type-check the PR branch and the base. If no file gained errors (`CheckAllFiles...`), the total cannot have gone up (`ReduceTypeErrors`). For PRs into `staging` the second check adds nothing: **~134s per PR**.
 
@@ -164,12 +164,16 @@ Checkout saves ~20 runner-min per PR by step time. Whole-shard totals fell ~25 m
 
 **Follow-up jobs:** ~8 runner-min per PR across 11 jobs, much of it installing dependencies.
 
+## Before moving to `ef-cms`
+
+- [ ] **Remove `ReduceTypeErrors` from the required status checks on `ef-cms` `staging`** (needs admin access to the branch rules), at the time the change merges. The workflow is deleted, so if the rule stays, PRs will wait forever for a check that never reports.
+
 ## Pending
 
 - Exact per-stage times for `init-local.sh`: needs timestamps in the script and a CI run.
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
 - `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
 - Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).
-- TypeScript: full-history checkout dropped from `CheckAllFiles...`; needs a CI run. `ReduceTypeErrors` kept for now. Separately, `CheckAllFiles...` passes if `tsc` crashes.
+- TypeScript: merged checks and shallow checkout need a CI run.
 - Cache-miss `npm ci` cost.
 - Follow-up jobs: avoid the dependency install, or fold into fewer jobs.

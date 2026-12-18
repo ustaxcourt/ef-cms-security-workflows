@@ -2,8 +2,34 @@
 
 import { spawnSync } from 'child_process';
 
+function validateTscResult(
+  result: ReturnType<typeof spawnSync>,
+  label: string,
+): void {
+  if (result.error) {
+    throw new Error(`Failed to run tsc for ${label}: ${result.error.message}`);
+  }
+  if (result.signal) {
+    throw new Error(
+      `tsc process for ${label} was killed by signal: ${result.signal}`,
+    );
+  }
+  if (result.status !== null && result.status !== 0 && !result.stdout) {
+    let stderr: string = '(no stderr)';
+    if (result.stderr) {
+      stderr =
+        typeof result.stderr === 'string'
+          ? result.stderr.trim()
+          : `${result.stderr}`.trim();
+    }
+    throw new Error(
+      `tsc process for ${label} exited with code ${result.status} but produced no output. stderr: ${stderr}`,
+    );
+  }
+}
+
 function runTypescriptCommand(cwd: string): { stdout: string } {
-  return spawnSync(
+  const result = spawnSync(
     'npx',
     ['--node-options="--max-old-space-size=8192"', 'tsc', '--noEmit'],
     {
@@ -12,6 +38,8 @@ function runTypescriptCommand(cwd: string): { stdout: string } {
       maxBuffer: 1024 * 5000,
     },
   );
+  validateTscResult(result, cwd);
+  return result;
 }
 
 function createTypescriptErrorMap(stdout: string): {
@@ -65,6 +93,23 @@ const branchDirPath = './currentBranch';
 const targetDirPath = './targetBranch';
 const branchTypescriptErrorMap = getTypescriptErrorMap(branchDirPath);
 const targetTypescriptErrorMap = getTypescriptErrorMap(targetDirPath);
+
+function countTypescriptErrors(errorMap: {
+  [fileName: string]: number;
+}): number {
+  return Object.values(errorMap).reduce((total, count) => total + count, 0);
+}
+
+// The total can only rise if some file's count rises, so the per-file check
+// below also enforces the total.
+console.log(
+  'Target branch errors: ',
+  countTypescriptErrors(targetTypescriptErrorMap),
+);
+console.log(
+  'Your branch errors: ',
+  countTypescriptErrors(branchTypescriptErrorMap),
+);
 
 const fileToCheck = getFilesToCheck(
   branchTypescriptErrorMap,
