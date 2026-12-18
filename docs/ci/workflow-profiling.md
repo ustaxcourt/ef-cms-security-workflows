@@ -114,7 +114,21 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 | `--filter=tree:0`, all branches and tags, plus checkout | 18s | 222 MB | yes |
 | `--depth=1`, one branch | 9s | 179 MB | no |
 
-**Result:** A depth limit of 501 barely helps. A partial clone (`filter: tree:0` on `actions/checkout`, keeping `fetch-depth: 0`) keeps all commits and was ~5x faster. Scaled to CI that suggests ~30-40s saved per shard, or 20+ runner-min per PR. **Estimate, not yet tested in CI.** Leave `security-sast` and `security-secrets` alone: history scanning would refetch files one by one.
+**Result:** A depth limit of 501 barely helps. A partial clone (`filter: tree:0` on `actions/checkout`, keeping `fetch-depth: 0`) keeps all commits and was ~5x faster. Scaled to CI that suggests ~30-40s saved per shard, or 20+ runner-min per PR. (Estimate made before the CI test below.) Leave `security-sast` and `security-secrets` alone: history scanning would refetch files one by one.
+
+**Tested in CI** (fork PR 1, `a61b4cc9cb`): all checks passed (78 passed, 5 skipped).
+
+| 41 test shards | Before (`a67e4281cd`) | After (`a61b4cc9cb`) |
+|---|---|---|
+| `Checkout Current Branch`, median (range) | 39s (29–107) | 9s (7–16) |
+
+| Whole-shard runner-minutes, one run each | Total |
+|---|---|
+| `ef-cms`, before either change | 567 |
+| Fork, Postgres change only (no timing history) | 568 |
+| Fork, both changes | 542 |
+
+Checkout saves ~20 runner-min per PR by step time. Whole-shard totals fell ~25 min against `ef-cms`, less than the ~31 expected from both changes; test-time variation between runs is about that large, so the step timings are the better measure.
 
 ## Pending
 
@@ -123,6 +137,5 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
 - `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
 - Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).
-- Test `filter: tree:0`, added to the two parallel templates, in CI.
 - TypeScript workflows: measure duration.
 - Cache-miss `npm ci` cost; small aggregator jobs.
