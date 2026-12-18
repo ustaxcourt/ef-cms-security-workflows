@@ -75,7 +75,18 @@ Nearby: checkout 49.5s, cache restore 15.8s, Postgres service 24s.
 
 Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypress/local-only/tests/` (`e2e-cypress`, `e2e-cypress-accessibility`) and `cypress/deployed-and-local/integration/` (`e2e-cypress-smoketests-local`). A search of the public Cypress specs and Cerebral integration tests found none. So skipping the portal in `client-integration` (6), `client-integration-public` (2) and `e2e-cypress-public` (1) is a candidate: ~20s × 9 shards, ~3 runner-min per PR.
 
-**Not yet tested:** that those suites pass without the portal. Dashboards may call it indirectly.
+Tested below.
+
+**Tested in CI** (`f93137892d`): all checks passed; the one DAWSON log checked (client-integration shard 0) shows no portal start or `localhost:8080` calls.
+
+| Mean API wait | Before (`a61b4cc9cb`) | After | Change |
+|---|---|---|---|
+| `client-integration` (6) | 60s | 50s | -10s |
+| `client-integration-public` (2) | 63s | 55s | -8s |
+| `e2e-cypress-public` (1) | 65s | 55s | -10s |
+| `e2e-cypress`, unchanged control (6 sampled) | 56s | 62s | +6s |
+
+About 10s per shard, half the 20s estimate: ~1.5 runner-min per PR. One run each, and the control moved by 6s, so treat the size as rough.
 
 ## 5. Are Docker images built twice?
 
@@ -130,12 +141,35 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 
 Checkout saves ~20 runner-min per PR by step time. Whole-shard totals fell ~25 min against `ef-cms`, less than the ~31 expected from both changes; test-time variation between runs is about that large, so the step timings are the better measure.
 
+## 7. TypeScript workflows and small follow-up jobs
+
+**Question:** What do these cost, and is any of it duplicated?
+**Source:** Fork PR 1 run at `a61b4cc9cb`; workflow and script code.
+
+| Jobs | Count | Total | Mostly |
+|---|---|---|---|
+| `ReduceTypeErrors` | 1 | 134s | two uncached `npm` installs, two `tsc` runs |
+| `CheckAllFilesForTypeErrorCount` | 1 | 139s | same, plus a 35s full-history checkout |
+| `persist-test-file-times` | 7 | 269s | checkout, `npm` install (~24s each) |
+| `check-coverage` | 4 | 222s | checkout, `npm` install (~30s each) |
+
+**Decision:** keep `ReduceTypeErrors` for now.
+
+**TypeScript:** both jobs type-check the PR branch and the base. If no file gained errors (`CheckAllFiles...`), the total cannot have gone up (`ReduceTypeErrors`). For PRs into `staging` the second check adds nothing: **~134s per PR**.
+
+- Keep `CheckAllFiles...`, but first copy over `validateTscResult` from the other script. Without it, a crashed `tsc` produces no errors and the check passes.
+- `ReduceTypeErrors` always compares with `staging`, `CheckAllFiles...` with the PR's base. They differ for PRs into other branches.
+- Neither script uses git history, so `fetch-depth: 0` can go: ~30s.
+- Check branch protection for a required `ReduceTypeErrors` before removing it.
+
+**Follow-up jobs:** ~8 runner-min per PR across 11 jobs, much of it installing dependencies.
+
 ## Pending
 
 - Exact per-stage times for `init-local.sh`: needs timestamps in the script and a CI run.
-- `skip_payment_portal: true` added to the three suites above; needs a CI run.
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
 - `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
 - Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).
-- TypeScript workflows: measure duration.
-- Cache-miss `npm ci` cost; small aggregator jobs.
+- TypeScript: full-history checkout dropped from `CheckAllFiles...`; needs a CI run. `ReduceTypeErrors` kept for now. Separately, `CheckAllFiles...` passes if `tsc` crashes.
+- Cache-miss `npm ci` cost.
+- Follow-up jobs: avoid the dependency install, or fold into fewer jobs.
