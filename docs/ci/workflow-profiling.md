@@ -98,6 +98,24 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 
 `efcms-local` is used once, for one `docker run`. Running that in the base image with the checkout mounted (`npm ci`, then the tests) would avoid the copy and export: **~2 min per PR**. Not yet tried.
 
+## 6. Can checkout fetch less?
+**We were checking out historical file contents in the template, and not using them. Dropping the content (but keeping the history) takes the checkout from 1.5 GB down to 222 MB.**
+
+**Question:** Do the test-splitting scripts need git history, and what is the cheapest checkout that works?
+**Source:** Code search; `git fetch` of `ef-cms` timed once each on a macOS laptop (not CI).
+
+- The splitter scripts make no git calls. The timing download runs `git rev-list --max-count=501 HEAD`: it needs commit IDs, not file history. No other git use found in the test jobs.
+- With `fetch_depth: 0`, checkout fetches every branch and tag with full history: 51s in CI (`client-integration` run 50225028242, shard 0).
+
+| Fetch (laptop) | Time | `.git` size | 501 commits available |
+|---|---|---|---|
+| Full history, all branches and tags (today; fetch only) | 94s | 1.5 GB | yes |
+| `--depth=501`, one branch | 89s | 1.3 GB | yes |
+| `--filter=tree:0`, all branches and tags, plus checkout | 18s | 222 MB | yes |
+| `--depth=1`, one branch | 9s | 179 MB | no |
+
+**Result:** A depth limit of 501 barely helps. A partial clone (`filter: tree:0` on `actions/checkout`, keeping `fetch-depth: 0`) keeps all commits and was ~5x faster. Scaled to CI that suggests ~30-40s saved per shard, or 20+ runner-min per PR. **Estimate, not yet tested in CI.** Leave `security-sast` and `security-secrets` alone: history scanning would refetch files one by one.
+
 ## Pending
 
 - Exact per-stage times for `init-local.sh`: needs timestamps in the script and a CI run.
@@ -105,6 +123,6 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
 - `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
 - Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).
-- Shallow checkout: the splitter scripts show no git calls, but the timing download needs 501 commits, so depth 1 would break it.
+- Test `filter: tree:0`, added to the two parallel templates, in CI.
 - TypeScript workflows: measure duration.
 - Cache-miss `npm ci` cost; small aggregator jobs.
