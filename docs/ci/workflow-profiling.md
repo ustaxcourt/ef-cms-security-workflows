@@ -39,7 +39,15 @@ Nearby: checkout 49.5s, cache restore 15.8s, Postgres service 24s.
 
 **Result:** **Confirmed.** Same three commands, run twice per shard. The second run follows index creation. The setup action's run is redundant, at ~23s per shard (~14 runner-min per PR across 37 app shards).
 
-**Not yet tested:** that deleting the action's step leaves the suites green.
+**Tested:** step deleted in fork PR 1 (`a67e4281cd`). All app suites passed, and the client-integration shard 0 DAWSON log shows one seed, which succeeded.
+
+| `Setup and Start DAWSON` | `ef-cms` (3 successful PR runs per suite) | Fork PR 1 (1 run) |
+|---|---|---|
+| Median, all app shards | 110s (n=114) | 92s (n=38) |
+| Mean | 112s | 93s |
+| API wait, mean (client-integration, run 50225028242 vs 50329690152) | 60s | 61s |
+
+**Result:** ~18s saved per shard, ~11 runner-min per PR. The saving did not move into the API wait. Total job times are not comparable: the fork had no timing history to balance shards.
 
 ## 4. Where does the API wait go?
 
@@ -69,12 +77,34 @@ Specs that drive a payment are under `filingFee/` and `paymentStatus/` in `cypre
 
 **Not yet tested:** that those suites pass without the portal. Dashboards may call it indirectly.
 
+## 5. Are Docker images built twice?
+
+**Question:** What does building the same images in `pdfs` and `security-containers` cost?
+**Source:** Workflow code; `Verify PDFS` run 50329689765 (fork PR 1); four `ef-cms` `Security - Containers` PR runs; `staging` merge history since 2026-09-18.
+
+- `pdfs` builds the base image and `efcms-local` on every PR. `security-containers` builds only the base image, and only when a Dockerfile or the scan tooling changes.
+- Image paths changed in 15 of 62 merges into `staging`.
+- Base build in `security-containers`: 81–100s.
+
+**Result:** The duplicate is ~95s on about a quarter of PRs, or ~25 runner-seconds per PR on average. Passing a multi-GB image between workflows is unlikely to be faster than rebuilding it. **Not worth changing.**
+
+**Found on the way, in `pdfs`** (one run, 942s job):
+
+| Step | Time |
+|---|---|
+| Base image build | ~2 min |
+| `efcms-local` build: copy 11s, `npm ci` 50s, image export 103s | ~3 min |
+| Document generation tests | 614s |
+
+`efcms-local` is used once, for one `docker run`. Running that in the base image with the checkout mounted (`npm ci`, then the tests) would avoid the copy and export: **~2 min per PR**. Not yet tried.
+
 ## Pending
 
 - Exact per-stage times for `init-local.sh`: needs timestamps in the script and a CI run.
 - Test `SKIP_PAYMENT_PORTAL=true` on the three suites above.
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
-- Duplicate Docker image builds across `pdfs`, `security-containers`.
-- Splitter scripts: do they read git history? (gates shallow checkout)
+- `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
+- Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).
+- Shallow checkout: the splitter scripts show no git calls, but the timing download needs 501 commits, so depth 1 would break it.
 - TypeScript workflows: measure duration.
 - Cache-miss `npm ci` cost; small aggregator jobs.
