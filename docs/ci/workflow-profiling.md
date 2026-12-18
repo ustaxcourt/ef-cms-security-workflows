@@ -133,7 +133,7 @@ Checkout saves ~20 runner-min per PR by step time. Whole-shard totals fell ~25 m
 ## Pending
 
 - Exact per-stage times for `init-local.sh`: needs timestamps in the script and a CI run.
-- Test `SKIP_PAYMENT_PORTAL=true` on the three suites above.
+- `skip_payment_portal: true` added to the three suites above; needs a CI run.
 - For suites that need the portal: start it alongside the other stages instead of blocking on it.
 - `pdfs`: run the tests from a mounted checkout instead of building `efcms-local`.
 - Historical test timing lookup: ~500 API calls per shard when no artifact exists (hit the rate limit on fork PR 1).

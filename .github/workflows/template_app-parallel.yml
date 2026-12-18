@@ -42,6 +42,9 @@ on:
       run_command:
         required: true
         type: string
+      skip_payment_portal:
+        default: false
+        type: boolean
       upload_cypress_logs:
         default: true
         type: boolean
@@ -70,6 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CI: ${{ inputs.ci_environment }}
+      SKIP_PAYMENT_PORTAL: ${{ inputs.skip_payment_portal }}
       CI_NODE_TOTAL: ${{ inputs.ci_node_total }}
       CI_NODE_INDEX: ${{ inputs.ci_node_index }}
       JEST_TEST_RESULTS_FILE: /tmp/test-file-times/jest-results-${{ inputs.ci_node_index }}.json

@@ -21,6 +21,7 @@ jobs:
     with:
       check_deploy_date_interval: '5000'
       is_cypress: true
+      skip_payment_portal: true
       run_command: |
         npm run cypress:integration:public
       workflow_filename: e2e-cypress-public.yml
