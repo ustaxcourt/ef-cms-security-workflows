@@ -27,6 +27,9 @@ on:
       run_command:
         required: true
         type: string
+      skip_payment_portal:
+        default: false
+        type: boolean
       upload_logs:
         default: false
         type: boolean
@@ -43,6 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CI: true
+      SKIP_PAYMENT_PORTAL: ${{ inputs.skip_payment_portal }}
       CHECK_DEPLOY_DATE_INTERVAL: ${{ inputs.check_deploy_date_interval }}
     services:
       postgres:
