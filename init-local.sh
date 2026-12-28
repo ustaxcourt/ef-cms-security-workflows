@@ -184,36 +184,19 @@ start_payment_portal() {
   URL=http://localhost:8080/ ./wait-until.sh
 }
 
-# TEMPORARY profiling: prints a wall-clock time and seconds since the script started
-# before each stage, so the DAWSON log shows how long each one takes. Remove once the
-# CI boot-time investigation (docs/ci/workflow-profiling.md) is done.
-stage() {
-  echo "[stage-timing] $(date -u +%T) +${SECONDS}s $1"
-}
-
-stage "start"
 if [ "$SKIP_ASSETS" = "false" ]; then
   npm run build:assets
 fi
 
-stage "after build:assets"
 start_docker_dependencies
-stage "after docker dependencies"
 if [ "$SKIP_PAYMENT_PORTAL" = "false" ]; then
   start_payment_portal
-  stage "after payment portal"
 fi
 wait_for_opensearch
-stage "after wait_for_opensearch"
 wait_for_postgres
-stage "after wait_for_postgres"
 setup_opensearch
-stage "after seed:opensearch"
 setup_s3
-stage "after s3"
 setup_postgres
-stage "after postgres migrate+seed"
 setup_cognito
-stage "after cognito"
 
 echo "Environment prepared!"
