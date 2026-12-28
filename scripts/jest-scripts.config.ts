@@ -29,7 +29,6 @@ const config: Config = {
     '!checkAllFilesForTypeErrorCount.ts',
     '!circleci/*.ts',
     'circleci/update-aws-credentials-in-context.helpers.ts',
-    '!compareTypescriptErrors.ts',
     '!coverage/**',
     '!download-all-case-documents.ts',
     '!ecr/pull-and-tag.ts',

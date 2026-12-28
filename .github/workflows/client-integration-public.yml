@@ -33,6 +33,7 @@ jobs:
       configure_sysctl: true
       fetch_depth: 0
       record_jest_test_timings: true
+      skip_payment_portal: true
       run_command: |
         export TESTFILES=$(scripts/github-actions/split-tests.ts --public)
         export JEST_TEST_RESULTS_ARGS="--json --outputFile=${JEST_TEST_RESULTS_FILE}"

@@ -30,13 +30,8 @@ runs:
       with:
         opensearch-version: 3.7.0
 
-    - name: Prepare Postgres
-      shell: bash
-      run: |
-        npm run migration:postgres
-        npm run migration:postgres:contract
-        npm run seed:postgres
-
+    # Postgres migrations and seeding run inside start:all:ci (init-local.sh, after the
+    # OpenSearch indices exist), so they are not repeated here.
     - name: Start DAWSON
       shell: bash
       env:
