@@ -1,6 +1,11 @@
 #!/usr/bin/env -S npx ts-node --transpile-only
 
+import { STAGING_ENVIRONMENT_BRANCH } from './github-actions/deployment-environment.helpers';
 import { spawnSync } from 'child_process';
+
+// The workflow exports TARGET_BRANCH (the PR's base branch); default to staging.
+const targetBranchName =
+  process.env.TARGET_BRANCH || STAGING_ENVIRONMENT_BRANCH;
 
 function validateTscResult(
   result: ReturnType<typeof spawnSync>,
@@ -28,7 +33,7 @@ function validateTscResult(
   }
 }
 
-function runTypescriptCommand(cwd: string): { stdout: string } {
+function runTypescriptCommand(cwd: string, label: string): { stdout: string } {
   const result = spawnSync(
     'npx',
     ['--node-options="--max-old-space-size=8192"', 'tsc', '--noEmit'],
@@ -38,7 +43,7 @@ function runTypescriptCommand(cwd: string): { stdout: string } {
       maxBuffer: 1024 * 5000,
     },
   );
-  validateTscResult(result, cwd);
+  validateTscResult(result, label);
   return result;
 }
 
@@ -59,8 +64,11 @@ function createTypescriptErrorMap(stdout: string): {
     );
 }
 
-function getTypescriptErrorMap(cwd: string): { [fileName: string]: number } {
-  const { stdout } = runTypescriptCommand(cwd);
+function getTypescriptErrorMap(
+  cwd: string,
+  label: string,
+): { [fileName: string]: number } {
+  const { stdout } = runTypescriptCommand(cwd, label);
   return createTypescriptErrorMap(stdout);
 }
 
@@ -91,8 +99,16 @@ function getFilesToCheck(
 
 const branchDirPath = './currentBranch';
 const targetDirPath = './targetBranch';
-const branchTypescriptErrorMap = getTypescriptErrorMap(branchDirPath);
-const targetTypescriptErrorMap = getTypescriptErrorMap(targetDirPath);
+console.log('Typechecking your branch...');
+const branchTypescriptErrorMap = getTypescriptErrorMap(
+  branchDirPath,
+  'your branch',
+);
+console.log(`Typechecking ${targetBranchName}...`);
+const targetTypescriptErrorMap = getTypescriptErrorMap(
+  targetDirPath,
+  targetBranchName,
+);
 
 function countTypescriptErrors(errorMap: {
   [fileName: string]: number;
@@ -103,7 +119,7 @@ function countTypescriptErrors(errorMap: {
 // The total can only rise if some file's count rises, so the per-file check
 // below also enforces the total.
 console.log(
-  'Target branch errors: ',
+  `${targetBranchName} errors: `,
   countTypescriptErrors(targetTypescriptErrorMap),
 );
 console.log(
